@@ -257,17 +257,22 @@ async def manual_reminders(message: Message):
 
 
 async def health_check(request: web.Request) -> web.Response:
-    return web.Response(text="MahallaPayBot webhook is alive!")
+    return web.Response(text="MahallaPayBot is alive!")
 
 
-async def on_startup(bot: Bot) -> None:
-    ensure_excel_exists()
-    if WEBHOOK_URL:
-        await bot.set_webhook(url=WEBHOOK_URL, secret_token=WEBHOOK_SECRET)
-        logging.info(f"Webhook o'rnatildi: {WEBHOOK_URL}")
-    else:
-        logging.warning("WEBHOOK_URL ko'rsatilmagan — bot.set_webhook chaqirilmadi.")
+async def start_health_server() -> web.AppRunner:
+    app = web.Application()
+    app.router.add_get("/", health_check)
+    app.router.add_get("/health", health_check)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", PORT)
+    await site.start()
+    logging.info(f"Health server port {PORT} da ishga tushdi.")
+    return runner
 
+
+def start_scheduler() -> None:
     if not scheduler.running:
         scheduler.add_job(
             send_daily_debt_reminders,
@@ -281,13 +286,34 @@ async def on_startup(bot: Bot) -> None:
         logging.info(f"Scheduler ishga tushdi ({REMINDER_HOUR:02d}:{REMINDER_MINUTE:02d} Asia/Tashkent).")
 
 
+async def run_polling_mode() -> None:
+    ensure_excel_exists()
+    await bot.delete_webhook(drop_pending_updates=False)
+    await start_health_server()
+    start_scheduler()
+    logging.info("Polling rejimida ishga tushdi (/start darhol ishlaydi).")
+    try:
+        await dp.start_polling(bot)
+    finally:
+        if scheduler.running:
+            scheduler.shutdown(wait=False)
+        await bot.session.close()
+
+
+async def on_startup(bot: Bot) -> None:
+    ensure_excel_exists()
+    await bot.set_webhook(url=WEBHOOK_URL, secret_token=WEBHOOK_SECRET)
+    logging.info(f"Webhook o'rnatildi: {WEBHOOK_URL}")
+    start_scheduler()
+
+
 async def on_shutdown(bot: Bot) -> None:
     if scheduler.running:
         scheduler.shutdown(wait=False)
     await bot.session.close()
 
 
-def main() -> None:
+def run_webhook_mode() -> None:
     dp.startup.register(on_startup)
     dp.shutdown.register(on_shutdown)
 
@@ -303,6 +329,13 @@ def main() -> None:
 
     setup_application(app, dp, bot=bot)
     web.run_app(app, host="0.0.0.0", port=PORT)
+
+
+def main() -> None:
+    if WEBHOOK_URL:
+        run_webhook_mode()
+    else:
+        asyncio.run(run_polling_mode())
 
 
 if __name__ == "__main__":
