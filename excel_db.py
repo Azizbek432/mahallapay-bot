@@ -2,7 +2,27 @@ import os
 from openpyxl import Workbook, load_workbook
 
 EXCEL_PATH = "nasos_baza.xlsx"
-HEADERS = ["id", "full_name", "phone_1", "phone_2", "debt", "telegram_id", "last_paid"]
+HEADERS = [
+    "id",
+    "street",
+    "full_name",
+    "phone_1",
+    "phone_2",
+    "debt",
+    "telegram_id",
+    "last_paid",
+    "role",
+]
+
+DEFAULT_NAVBAHOR_ROWS = [
+    [1, "Navbahor ko'chasi", "Azizbek Abdullayev (@AzizbekDev_Work)", "+998900000001", "", 0, "", "", "admin"],
+    [2, "Navbahor ko'chasi", "Shermetov Sanjarbek (Nasos mas'uli)", "+998992558434", "", 0, "", "", "admin"],
+    [3, "Navbahor ko'chasi", "Karimov Anvar (1-uy)", "+998901112233", "+998901112244", 50000, "", "2026-11-10", "resident"],
+    [4, "Navbahor ko'chasi", "Sobirov Dilshod (3-uy)", "+998912223344", "", 0, "", "2026-12-01", "resident"],
+    [5, "Navbahor ko'chasi", "Toshpo'latova Malika (5-uy)", "+998933334455", "+998994445566", 75000, "", "2026-10-25", "resident"],
+    [6, "Navbahor ko'chasi", "Qodirov Jasur (7-uy)", "+998945556677", "", 30000, "", "2026-11-15", "resident"],
+    [7, "Navbahor ko'chasi", "Ulug'bekov Aslbek (46-uy)", "+998950424520", "", 0, "", "2026-12-05", "resident"],
+]
 
 
 def normalize_phone(phone: str | None) -> str:
@@ -30,10 +50,10 @@ def ensure_excel_exists():
         return
     wb = Workbook()
     ws = wb.active
-    ws.title = "Xonadonlar"
+    ws.title = "Navbahor_kochasi"
     ws.append(HEADERS)
-    ws.append([1, "Сотимов Ғофур", "+998901112233", "+998901112244", 50000, "", "2026-11-10"])
-    ws.append([2, "Сотимов Ғофур", "+998912223344", "", 0, "", "2026-12-01"])
+    for row in DEFAULT_NAVBAHOR_ROWS:
+        ws.append(row)
     wb.save(EXCEL_PATH)
     wb.close()
 
@@ -56,6 +76,7 @@ def find_and_link_by_phone(phone: str, telegram_id: int) -> dict | None:
     try:
         p1_col = col_map.get("phone_1")
         p2_col = col_map.get("phone_2")
+        street_col = col_map.get("street")
         name_col = col_map.get("full_name")
         debt_col = col_map.get("debt")
         tg_col = col_map.get("telegram_id")
@@ -71,11 +92,13 @@ def find_and_link_by_phone(phone: str, telegram_id: int) -> dict | None:
                     wb.save(EXCEL_PATH)
 
                 debt = _parse_debt(ws.cell(row=row_idx, column=debt_col).value) if debt_col else 0
+                street = str(ws.cell(row=row_idx, column=street_col).value or "Navbahor ko'chasi").strip() if street_col else "Navbahor ko'chasi"
                 full_name = str(ws.cell(row=row_idx, column=name_col).value or "Hurmatli fuqaro").strip() if name_col else "Hurmatli fuqaro"
                 last_paid = str(ws.cell(row=row_idx, column=paid_col).value or "").strip() if paid_col else ""
 
                 return {
                     "row": row_idx,
+                    "street": street,
                     "full_name": full_name,
                     "phone_1": p1,
                     "phone_2": p2,
@@ -93,7 +116,9 @@ def get_debt_by_telegram_id(telegram_id: int) -> dict | None:
     wb, ws, col_map = _load_sheet()
     try:
         tg_col = col_map.get("telegram_id")
+        street_col = col_map.get("street")
         name_col = col_map.get("full_name")
+        p1_col = col_map.get("phone_1")
         debt_col = col_map.get("debt")
         paid_col = col_map.get("last_paid")
 
@@ -104,12 +129,16 @@ def get_debt_by_telegram_id(telegram_id: int) -> dict | None:
             val = str(ws.cell(row=row_idx, column=tg_col).value or "").strip()
             if val == str(telegram_id):
                 debt = _parse_debt(ws.cell(row=row_idx, column=debt_col).value) if debt_col else 0
+                street = str(ws.cell(row=row_idx, column=street_col).value or "Navbahor ko'chasi").strip() if street_col else "Navbahor ko'chasi"
                 full_name = str(ws.cell(row=row_idx, column=name_col).value or "Hurmatli fuqaro").strip() if name_col else "Hurmatli fuqaro"
+                phone_1 = normalize_phone(ws.cell(row=row_idx, column=p1_col).value) if p1_col else ""
                 last_paid = str(ws.cell(row=row_idx, column=paid_col).value or "").strip() if paid_col else ""
 
                 return {
                     "row": row_idx,
+                    "street": street,
                     "full_name": full_name,
+                    "phone_1": phone_1,
                     "debt": debt,
                     "telegram_id": telegram_id,
                     "last_paid": last_paid,
@@ -124,6 +153,7 @@ def get_all_debtors() -> list[dict]:
     wb, ws, col_map = _load_sheet()
     try:
         tg_col = col_map.get("telegram_id")
+        street_col = col_map.get("street")
         name_col = col_map.get("full_name")
         debt_col = col_map.get("debt")
 
@@ -136,9 +166,11 @@ def get_all_debtors() -> list[dict]:
             debt = _parse_debt(ws.cell(row=row_idx, column=debt_col).value) if debt_col else 0
             raw_tg = str(ws.cell(row=row_idx, column=tg_col).value or "").strip() if tg_col else ""
             tg_id = int(raw_tg) if raw_tg.isdigit() else None
+            street = str(ws.cell(row=row_idx, column=street_col).value or "Navbahor ko'chasi").strip() if street_col else "Navbahor ko'chasi"
 
             if debt > 0:
                 debtors.append({
+                    "street": street,
                     "full_name": full_name,
                     "debt": debt,
                     "telegram_id": tg_id,
