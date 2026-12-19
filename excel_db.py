@@ -36,6 +36,11 @@ DEFAULT_ROWS = [
     [4, "Navbahor ko'chasi", "Sotimov G'ofur (3-uy)", "+998912223344", "", 0, "", "2026-12-01", "resident"],
     [5, "Sardorlar ko'chasi", "Tojiboyev Lutfulla (46-uy)", "+998997051464", "", 0, "", "2026-12-05", "resident"],
     [6, "Sardorlar ko'chasi", "Ulug'bekov Aslbek (46-uy)", "+998950424520", "", 0, "", "2026-12-05", "resident"],
+    [7, "Sardorlar ko'chasi", "Matyaqubov Ikrom (17-uy)", "+998703601048", "", 0, "", "2026-12-20", "resident"],
+    [8, "Sardorlar ko'chasi", "Razzakova Salima", "+998997189391", "", 0, "", "2026-12-01", "resident"],
+    [9, "Sardorlar ko'chasi", "Ollanazarov Xurshidbek", "+998997385714", "", 0, "", "2026-12-05", "resident"],
+    [10, "Sardorlar ko'chasi", "Matkarimov Egamberdi", "+998995415952", "", 0, "", "2026-12-05", "resident"],
+    [11, "Sardorlar ko'chasi", "Ro'ziyev Farhod", "+998976037929", "", 0, "", "2026-12-20", "resident"],
 ]
 
 COMMON_STREETS = [
