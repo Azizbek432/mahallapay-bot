@@ -1,7 +1,6 @@
 import asyncio
 import logging
 import os
-from aiohttp import web
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command
 from aiogram.types import (
@@ -11,6 +10,8 @@ from aiogram.types import (
     Message,
     ReplyKeyboardMarkup,
 )
+from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
+from aiohttp import web
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from dotenv import load_dotenv
 
@@ -27,6 +28,9 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO)
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
+WEBHOOK_URL = os.getenv("WEBHOOK_URL", "").strip()
+WEBHOOK_PATH = "/webhook"
+WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "").strip() or None
 ADMIN_IDS = {
     int(x.strip())
     for x in os.getenv("ADMIN_IDS", "").split(",")
@@ -41,6 +45,7 @@ if not BOT_TOKEN:
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
+scheduler = AsyncIOScheduler(timezone="Asia/Tashkent")
 
 
 def is_admin(user_id: int | None) -> bool:
@@ -116,7 +121,6 @@ async def handle_contact(message: Message):
     if not message.from_user or not message.contact:
         return
 
-    # Faqat o'z kontaktini yuborishiga ishonch hosil qilamiz
     if message.contact.user_id and message.contact.user_id != message.from_user.id:
         await message.answer(
             "Iltimos, o‘zingizning telefon raqamingizni <b>«📱 Kontaktni yuborish»</b> tugmasi orqali yuboring.",
@@ -201,7 +205,6 @@ async def admin_download_excel(message: Message):
 
 @dp.message(F.document)
 async def handle_excel_upload(message: Message):
-    # Faqat ADMIN_IDS bazani o'zgartira oladi!
     if not message.from_user or not is_admin(message.from_user.id):
         return
     doc: Document | None = message.document
@@ -253,36 +256,54 @@ async def manual_reminders(message: Message):
     await send_daily_debt_reminders()
 
 
-async def health_handler(request):
-    return web.Response(text="MahallaPayBot is alive!")
+async def health_check(request: web.Request) -> web.Response:
+    return web.Response(text="MahallaPayBot webhook is alive!")
 
 
-async def start_web_server():
-    app = web.Application()
-    app.router.add_get("/", health_handler)
-    app.router.add_get("/health", health_handler)
-    runner = web.AppRunner(app)
-    await runner.setup()
-    site = web.TCPSite(runner, "0.0.0.0", PORT)
-    await site.start()
-
-
-async def main():
+async def on_startup(bot: Bot) -> None:
     ensure_excel_exists()
-    await start_web_server()
+    if WEBHOOK_URL:
+        await bot.set_webhook(url=WEBHOOK_URL, secret_token=WEBHOOK_SECRET)
+        logging.info(f"Webhook o'rnatildi: {WEBHOOK_URL}")
+    else:
+        logging.warning("WEBHOOK_URL ko'rsatilmagan — bot.set_webhook chaqirilmadi.")
 
-    scheduler = AsyncIOScheduler(timezone="Asia/Tashkent")
-    scheduler.add_job(
-        send_daily_debt_reminders,
-        trigger="cron",
-        hour=REMINDER_HOUR,
-        minute=REMINDER_MINUTE,
-    )
-    scheduler.start()
+    if not scheduler.running:
+        scheduler.add_job(
+            send_daily_debt_reminders,
+            trigger="cron",
+            hour=REMINDER_HOUR,
+            minute=REMINDER_MINUTE,
+            id="daily_debt_reminders",
+            replace_existing=True,
+        )
+        scheduler.start()
+        logging.info(f"Scheduler ishga tushdi ({REMINDER_HOUR:02d}:{REMINDER_MINUTE:02d} Asia/Tashkent).")
 
-    logging.info("@MahallaPayBot ishga tushdi!")
-    await dp.start_polling(bot)
+
+async def on_shutdown(bot: Bot) -> None:
+    if scheduler.running:
+        scheduler.shutdown(wait=False)
+    await bot.session.close()
+
+
+def main() -> None:
+    dp.startup.register(on_startup)
+    dp.shutdown.register(on_shutdown)
+
+    app = web.Application()
+    app.router.add_get("/", health_check)
+    app.router.add_get("/health", health_check)
+
+    SimpleRequestHandler(
+        dispatcher=dp,
+        bot=bot,
+        secret_token=WEBHOOK_SECRET,
+    ).register(app, path=WEBHOOK_PATH)
+
+    setup_application(app, dp, bot=bot)
+    web.run_app(app, host="0.0.0.0", port=PORT)
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()
