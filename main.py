@@ -6,6 +6,7 @@ from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command
 from aiogram.types import (
     Document,
+    FSInputFile,
     KeyboardButton,
     Message,
     ReplyKeyboardMarkup,
@@ -25,7 +26,7 @@ from excel_db import (
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
 
-BOT_TOKEN = os.getenv("BOT_TOKEN")
+BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 ADMIN_IDS = {
     int(x.strip())
     for x in os.getenv("ADMIN_IDS", "").split(",")
@@ -35,8 +36,15 @@ REMINDER_HOUR = int(os.getenv("REMINDER_HOUR", "10"))
 REMINDER_MINUTE = int(os.getenv("REMINDER_MINUTE", "0"))
 PORT = int(os.getenv("PORT", "8080"))
 
+if not BOT_TOKEN:
+    raise RuntimeError("BOT_TOKEN topilmadi! Render Environment yoki .env faylni tekshiring.")
+
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
+
+
+def is_admin(user_id: int | None) -> bool:
+    return bool(user_id and user_id in ADMIN_IDS)
 
 
 def format_sum(amount: int) -> str:
@@ -64,14 +72,14 @@ def admin_keyboard() -> ReplyKeyboardMarkup:
     )
 
 
-def kb_for(user_id: int) -> ReplyKeyboardMarkup:
-    return admin_keyboard() if user_id in ADMIN_IDS else user_keyboard()
+def kb_for(user_id: int | None) -> ReplyKeyboardMarkup:
+    return admin_keyboard() if is_admin(user_id) else user_keyboard()
 
 
 async def notify_admins(text: str):
     for admin_id in ADMIN_IDS:
         try:
-            await bot.send_message(admin_id, text)
+            await bot.send_message(admin_id, text, parse_mode="HTML")
         except Exception as e:
             logging.error(f"Admin {admin_id} ga DM yuborishda xato: {e}")
 
@@ -93,17 +101,30 @@ def build_debt_message(full_name: str, debt: int, last_paid: str = "") -> str:
 
 @dp.message(Command("start"))
 async def cmd_start(message: Message):
+    user_id = message.from_user.id if message.from_user else None
     await message.answer(
         "Assalomu alaykum! <b>MahallaPay</b> tizimiga xush kelibsiz.\n\n"
         "Suv nasosi bo‘yicha ma’lumotlaringizni topish uchun pastdagi "
         "<b>«📱 Kontaktni yuborish»</b> tugmasini bosing.",
         parse_mode="HTML",
-        reply_markup=kb_for(message.from_user.id),
+        reply_markup=kb_for(user_id),
     )
 
 
 @dp.message(F.contact)
 async def handle_contact(message: Message):
+    if not message.from_user or not message.contact:
+        return
+
+    # Faqat o'z kontaktini yuborishiga ishonch hosil qilamiz
+    if message.contact.user_id and message.contact.user_id != message.from_user.id:
+        await message.answer(
+            "Iltimos, o‘zingizning telefon raqamingizni <b>«📱 Kontaktni yuborish»</b> tugmasi orqali yuboring.",
+            parse_mode="HTML",
+            reply_markup=kb_for(message.from_user.id),
+        )
+        return
+
     phone = message.contact.phone_number
     tg_id = message.from_user.id
     tg_user = f"@{message.from_user.username}" if message.from_user.username else message.from_user.full_name
@@ -134,6 +155,8 @@ async def handle_contact(message: Message):
 
 @dp.message(F.text == "💧 Qarzdorlikni tekshirish")
 async def check_debt(message: Message):
+    if not message.from_user:
+        return
     record = get_debt_by_telegram_id(message.from_user.id)
     if not record:
         await message.answer(
@@ -149,7 +172,7 @@ async def check_debt(message: Message):
 
 @dp.message(F.text == "📊 Umumiy hisobot")
 async def admin_summary(message: Message):
-    if message.from_user.id not in ADMIN_IDS:
+    if not message.from_user or not is_admin(message.from_user.id):
         return
     stats = get_summary_stats()
     await message.answer(
@@ -165,10 +188,9 @@ async def admin_summary(message: Message):
 
 @dp.message(F.text == "📥 Excel bazani yuklab olish")
 async def admin_download_excel(message: Message):
-    if message.from_user.id not in ADMIN_IDS:
+    if not message.from_user or not is_admin(message.from_user.id):
         return
     ensure_excel_exists()
-    from aiogram.types import FSInputFile
     await message.answer_document(
         document=FSInputFile(EXCEL_PATH),
         caption="📄 Joriy Excel baza (<code>nasos_baza.xlsx</code>)",
@@ -179,10 +201,11 @@ async def admin_download_excel(message: Message):
 
 @dp.message(F.document)
 async def handle_excel_upload(message: Message):
-    if message.from_user.id not in ADMIN_IDS:
+    # Faqat ADMIN_IDS bazani o'zgartira oladi!
+    if not message.from_user or not is_admin(message.from_user.id):
         return
-    doc: Document = message.document
-    if not (doc.file_name and doc.file_name.lower().endswith(".xlsx")):
+    doc: Document | None = message.document
+    if not doc or not (doc.file_name and doc.file_name.lower().endswith(".xlsx")):
         await message.reply("Iltimos, faqat <code>.xlsx</code> formatdagi Excel fayl yuboring.", parse_mode="HTML")
         return
 
@@ -225,7 +248,7 @@ async def send_daily_debt_reminders():
 
 @dp.message(F.text == "🔔 Qarzdorlarga eslatma yuborish")
 async def manual_reminders(message: Message):
-    if message.from_user.id not in ADMIN_IDS:
+    if not message.from_user or not is_admin(message.from_user.id):
         return
     await send_daily_debt_reminders()
 
