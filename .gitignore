@@ -1,0 +1,5 @@
+.env
+nasos_baza.xlsx
+venv/
+__pycache__/
+*.pyc
