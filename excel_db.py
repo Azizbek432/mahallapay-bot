@@ -30,7 +30,7 @@ INQUIRY_HEADERS = [
 ]
 
 DEFAULT_ROWS = [
-    [1, "Navbahor ko'chasi", "Azizbek Abdullayev (@AzizbekDev_Work)", "+998770768434", "+998992578434", 0, "", "", "admin"],
+    [1, "Navbahor ko'chasi", "Azizbek Abdullayev", "+998770768434", "+998992578434", 0, "", "", "admin"],
     [2, "Navbahor ko'chasi", "Shermetov Sanjarbek (Nasos mas'uli)", "+998992558434", "", 0, "", "", "admin"],
     [3, "Navbahor ko'chasi", "Хужаниёзов Мухтор (26-uy)", "+998957052886", "", 0, "", "2026-12-19", "admin"],
     [4, "Navbahor ko'chasi", "Sotimov G'ofur (3-uy)", "+998912223344", "", 0, "", "2026-12-01", "resident"],
@@ -41,6 +41,7 @@ DEFAULT_ROWS = [
     [9, "Sardorlar ko'chasi", "Ollanazarov Xurshidbek", "+998997385714", "", 0, "", "2026-12-05", "resident"],
     [10, "Sardorlar ko'chasi", "Matkarimov Egamberdi", "+998995415952", "", 0, "", "2026-12-05", "resident"],
     [11, "Sardorlar ko'chasi", "Ro'ziyev Farhod", "+998976037929", "", 0, "", "2026-12-20", "resident"],
+    [12, "Sardorlar ko'chasi", "Jumaniyozov G'ulom", "+998975131186", "", 170000, "", "", "resident"],
 ]
 
 COMMON_STREETS = [
@@ -246,6 +247,31 @@ def get_debt_by_telegram_id(telegram_id: int) -> dict | None:
         return None
     finally:
         wb.close()
+
+
+def get_admin_telegram_ids() -> list[int]:
+    wb, ws, col_map = _load_sheet()
+    try:
+        role_col = col_map.get("role")
+        tg_col = col_map.get("telegram_id")
+        if not role_col or not tg_col:
+            return []
+
+        admin_ids: list[int] = []
+        for row_idx in range(2, ws.max_row + 1):
+            role = str(ws.cell(row=row_idx, column=role_col).value or "").strip().lower()
+            raw_tg = str(ws.cell(row=row_idx, column=tg_col).value or "").strip()
+            if role == "admin" and raw_tg.isdigit():
+                admin_id = int(raw_tg)
+                if admin_id not in admin_ids:
+                    admin_ids.append(admin_id)
+        return admin_ids
+    finally:
+        wb.close()
+
+
+def is_admin_in_sheet(telegram_id: int) -> bool:
+    return telegram_id in get_admin_telegram_ids()
 
 
 def get_all_debtors() -> list[dict]:
