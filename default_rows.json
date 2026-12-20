@@ -130,5 +130,16 @@
         "telegram_id": "",
         "last_paid": "",
         "role": "resident"
+    },
+    {
+        "id": 13,
+        "street": "Navbahor ko'chasi",
+        "full_name": "Durdiyev Usmon (24-uy)",
+        "phone_1": "+998976037877",
+        "phone_2": "",
+        "debt": 0,
+        "telegram_id": "",
+        "last_paid": "2026-04-06",
+        "role": "resident"
     }
     ]
