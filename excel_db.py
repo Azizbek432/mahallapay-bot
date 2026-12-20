@@ -2,6 +2,8 @@ import os
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.utils import get_column_letter
 
 EXCEL_PATH = "nasos_baza.xlsx"
 MAIN_SHEET = "Xonadonlar"
@@ -32,7 +34,7 @@ INQUIRY_HEADERS = [
 DEFAULT_ROWS = [
     [1, "Navbahor ko'chasi", "Azizbek Abdullayev", "+998770768434", "+998992578434", 0, "", "", "admin"],
     [2, "Navbahor ko'chasi", "Shermetov Sanjarbek (Nasos mas'uli)", "+998992558434", "", 0, "", "", "admin"],
-    [3, "Navbahor ko'chasi", "Хужаниёзов Мухтор (26-uy)", "+998957052886", "", 0, "", "2026-12-19", "admin"],
+    [3, "Navbahor ko'chasi", "Хужаниёзов Мухтор (26-uy)", "+998957052886", "", 0, "", "2026-12-19", "resident"],
     [4, "Navbahor ko'chasi", "Sotimov G'ofur (3-uy)", "+998912223344", "", 0, "", "2026-12-01", "resident"],
     [5, "Sardorlar ko'chasi", "Tojiboyev Lutfulla (46-uy)", "+998997051464", "", 0, "", "2026-12-05", "resident"],
     [6, "Sardorlar ko'chasi", "Ulug'bekov Aslbek (46-uy)", "+998950424520", "", 0, "", "2026-12-05", "resident"],
@@ -52,15 +54,108 @@ COMMON_STREETS = [
 ]
 
 
-def normalize_phone(phone: str | None) -> str:
-    if not phone:
+def style_workbook(wb):
+    header_fill = PatternFill(start_color="1F4E78", end_color="1F4E78", fill_type="solid")
+    header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    body_font = Font(name="Calibri", size=11, bold=False, color="111111")
+    zebra_fill = PatternFill(start_color="F4F7FA", end_color="F4F7FA", fill_type="solid")
+    debt_highlight_fill = PatternFill(start_color="FFF2CC", end_color="FFF2CC", fill_type="solid")
+    debt_font = Font(name="Calibri", size=11, bold=True, color="9C0006")
+
+    thin_side = Side(border_style="thin", color="D9D9D9")
+    cell_border = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
+
+    for ws in wb.worksheets:
+        if ws.max_row < 1 or ws.max_column < 1:
+            continue
+
+        ws.freeze_panes = "A2"
+        last_col_letter = get_column_letter(ws.max_column)
+        ws.auto_filter.ref = f"A1:{last_col_letter}{ws.max_row}"
+
+        ws.row_dimensions[1].height = 26
+        headers = {}
+        for col_idx in range(1, ws.max_column + 1):
+            cell = ws.cell(row=1, column=col_idx)
+            cell.fill = header_fill
+            cell.font = header_font
+            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+            cell.border = cell_border
+            headers[col_idx] = str(cell.value or "").strip()
+
+        debt_col_idx = next((idx for idx, name in headers.items() if name == "debt"), None)
+
+        for row_idx in range(2, ws.max_row + 1):
+            ws.row_dimensions[row_idx].height = 21
+            row_debt = _parse_debt(ws.cell(row=row_idx, column=debt_col_idx).value) if debt_col_idx else 0
+            row_fill = zebra_fill if row_idx % 2 == 0 else None
+
+            for col_idx in range(1, ws.max_column + 1):
+                col_name = headers.get(col_idx, "")
+                cell = ws.cell(row=row_idx, column=col_idx)
+                cell.font = body_font
+                cell.border = cell_border
+                if row_fill:
+                    cell.fill = row_fill
+
+                if col_name == "debt":
+                    cell.alignment = Alignment(horizontal="right", vertical="center")
+                    cell.number_format = "#,##0"
+                    if row_debt > 0:
+                        cell.fill = debt_highlight_fill
+                        cell.font = debt_font
+                elif col_name in ("id", "role", "last_paid", "status"):
+                    cell.alignment = Alignment(horizontal="center", vertical="center")
+                    cell.number_format = "@"
+                elif col_name in ("phone_1", "phone_2", "phone", "telegram_id"):
+                    cell.alignment = Alignment(horizontal="left", vertical="center")
+                    cell.number_format = "@"
+                else:
+                    cell.alignment = Alignment(horizontal="left", vertical="center")
+
+        for col_idx in range(1, ws.max_column + 1):
+            col_letter = get_column_letter(col_idx)
+            max_len = 0
+            for row_idx in range(1, ws.max_row + 1):
+                val = ws.cell(row=row_idx, column=col_idx).value
+                text = "" if val is None else str(val)
+                if headers.get(col_idx) == "debt" and row_idx > 1:
+                    parsed = _parse_debt(val)
+                    text = f"{parsed:,}"
+                max_len = max(max_len, len(text))
+
+            ws.column_dimensions[col_letter].width = min(max(max_len + 5, 12), 45)
+
+
+def _save_styled_workbook(wb):
+    style_workbook(wb)
+    wb.save(EXCEL_PATH)
+
+
+def normalize_phone(phone: str | int | float | None) -> str:
+    if phone is None:
         return ""
-    digits = "".join(ch for ch in str(phone) if ch.isdigit())
+
+    raw = str(phone).strip()
+    if not raw:
+        return ""
+    if raw.endswith(".0"):
+        raw = raw[:-2]
+
+    digits = "".join(ch for ch in raw if ch.isdigit())
+    if not digits:
+        return ""
+
+    if digits.startswith("00998") and len(digits) == 14:
+        digits = digits[2:]
+
     if digits.startswith("998") and len(digits) == 12:
         return f"+{digits}"
+
     if len(digits) == 9:
         return f"+998{digits}"
-    return f"+{digits}" if digits else ""
+
+    return f"+{digits}"
 
 
 def _parse_debt(raw_value) -> int:
@@ -88,7 +183,7 @@ def ensure_excel_exists():
         wb = load_workbook(EXCEL_PATH)
         try:
             _ensure_inquiry_sheet(wb)
-            wb.save(EXCEL_PATH)
+            _save_styled_workbook(wb)
         finally:
             wb.close()
         return
@@ -100,7 +195,7 @@ def ensure_excel_exists():
     for row in DEFAULT_ROWS:
         ws.append(row)
     _ensure_inquiry_sheet(wb)
-    wb.save(EXCEL_PATH)
+    _save_styled_workbook(wb)
     wb.close()
 
 
@@ -160,7 +255,7 @@ def find_and_link_by_phone(phone: str, telegram_id: int, preferred_street: str |
                 changed = True
 
         if changed:
-            wb.save(EXCEL_PATH)
+            _save_styled_workbook(wb)
 
         debt = _parse_debt(ws.cell(row=chosen_row, column=debt_col).value) if debt_col else 0
         street = str(ws.cell(row=chosen_row, column=street_col).value or "Ko'cha ko'rsatilmagan").strip() if street_col else "Ko'cha ko'rsatilmagan"
@@ -204,7 +299,7 @@ def save_clarification_request(
             note.strip(),
             "yangi",
         ])
-        wb.save(EXCEL_PATH)
+        _save_styled_workbook(wb)
     finally:
         wb.close()
 
@@ -247,31 +342,6 @@ def get_debt_by_telegram_id(telegram_id: int) -> dict | None:
         return None
     finally:
         wb.close()
-
-
-def get_admin_telegram_ids() -> list[int]:
-    wb, ws, col_map = _load_sheet()
-    try:
-        role_col = col_map.get("role")
-        tg_col = col_map.get("telegram_id")
-        if not role_col or not tg_col:
-            return []
-
-        admin_ids: list[int] = []
-        for row_idx in range(2, ws.max_row + 1):
-            role = str(ws.cell(row=row_idx, column=role_col).value or "").strip().lower()
-            raw_tg = str(ws.cell(row=row_idx, column=tg_col).value or "").strip()
-            if role == "admin" and raw_tg.isdigit():
-                admin_id = int(raw_tg)
-                if admin_id not in admin_ids:
-                    admin_ids.append(admin_id)
-        return admin_ids
-    finally:
-        wb.close()
-
-
-def is_admin_in_sheet(telegram_id: int) -> bool:
-    return telegram_id in get_admin_telegram_ids()
 
 
 def get_all_debtors() -> list[dict]:
