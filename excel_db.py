@@ -1,3 +1,4 @@
+import json
 import os
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -6,6 +7,7 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
 EXCEL_PATH = "nasos_baza.xlsx"
+DEFAULT_ROWS_JSON = "default_rows.json"
 MAIN_SHEET = "Xonadonlar"
 INQUIRY_SHEET = "Aniqlashtirish"
 
@@ -31,27 +33,48 @@ INQUIRY_HEADERS = [
     "status",
 ]
 
-DEFAULT_ROWS = [
-    [1, "Navbahor ko'chasi", "Azizbek Abdullayev", "+998770768434", "+998992578434", 0, "", "", "admin"],
-    [2, "Navbahor ko'chasi", "Shermetov Sanjarbek (Nasos mas'uli)", "+998992558434", "", 0, "", "", "admin"],
-    [3, "Navbahor ko'chasi", "Хужаниёзов Мухтор (26-uy)", "+998957052886", "", 0, "", "2026-12-19", "resident"],
-    [4, "Navbahor ko'chasi", "Sotimov G'ofur (3-uy)", "+998912223344", "", 0, "", "2026-12-01", "resident"],
-    [5, "Sardorlar ko'chasi", "Tojiboyev Lutfulla (46-uy)", "+998997051464", "", 0, "", "2026-12-05", "resident"],
-    [6, "Sardorlar ko'chasi", "Ulug'bekov Aslbek (46-uy)", "+998950424520", "", 0, "", "2026-12-05", "resident"],
-    [7, "Sardorlar ko'chasi", "Matyaqubov Ikrom (17-uy)", "+998703601048", "", 0, "", "2026-12-20", "resident"],
-    [8, "Sardorlar ko'chasi", "Razzakova Salima", "+998997189391", "", 0, "", "2026-12-01", "resident"],
-    [9, "Sardorlar ko'chasi", "Ollanazarov Xurshidbek", "+998997385714", "", 0, "", "2026-12-05", "resident"],
-    [10, "Sardorlar ko'chasi", "Matkarimov Egamberdi", "+998995415952", "", 0, "", "2026-12-05", "resident"],
-    [11, "Sardorlar ko'chasi", "Ro'ziyev Farhod", "+998976037929", "", 0, "", "2026-12-20", "resident"],
-    [12, "Sardorlar ko'chasi", "Jumaniyozov G'ulom", "+998975131186", "", 170000, "", "", "resident"],
-]
-
 COMMON_STREETS = [
     "Navbahor ko'chasi",
     "Jahongirlar ko'chasi",
     "Porloq ko'chasi",
     "Sardorlar ko'chasi",
 ]
+
+
+def load_default_rows(json_path: str = DEFAULT_ROWS_JSON) -> list[list]:
+    if not os.path.exists(json_path):
+        return []
+
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    if not isinstance(data, list):
+        return []
+
+    rows: list[list] = []
+    for idx, item in enumerate(data, start=1):
+        if isinstance(item, dict):
+            rows.append([
+                item.get("id", idx),
+                str(item.get("street", "") or "").strip(),
+                str(item.get("full_name", "") or "").strip(),
+                str(item.get("phone_1", "") or "").strip(),
+                str(item.get("phone_2", "") or "").strip(),
+                _parse_debt(item.get("debt", 0)),
+                str(item.get("telegram_id", "") or "").strip(),
+                str(item.get("last_paid", "") or "").strip(),
+                str(item.get("role", "resident") or "resident").strip() or "resident",
+            ])
+        elif isinstance(item, list):
+            padded = list(item[: len(HEADERS)]) + [""] * max(0, len(HEADERS) - len(item))
+            if not padded[0]:
+                padded[0] = idx
+            padded[5] = _parse_debt(padded[5])
+            if not padded[8]:
+                padded[8] = "resident"
+            rows.append(padded)
+
+    return rows
 
 
 def style_workbook(wb):
@@ -192,7 +215,7 @@ def ensure_excel_exists():
     ws = wb.active
     ws.title = MAIN_SHEET
     ws.append(HEADERS)
-    for row in DEFAULT_ROWS:
+    for row in load_default_rows():
         ws.append(row)
     _ensure_inquiry_sheet(wb)
     _save_styled_workbook(wb)

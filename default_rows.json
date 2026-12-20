@@ -1,0 +1,134 @@
+    [
+    {
+        "id": 1,
+        "street": "Navbahor ko'chasi",
+        "full_name": "Azizbek Abdullayev",
+        "phone_1": "+998770768434",
+        "phone_2": "+998992578434",
+        "debt": 0,
+        "telegram_id": "",
+        "last_paid": "",
+        "role": "admin"
+    },
+    {
+        "id": 2,
+        "street": "Navbahor ko'chasi",
+        "full_name": "Shermetov Sanjarbek (Nasos hisobchisi)",
+        "phone_1": "+998992558434",
+        "phone_2": "+998770778434",
+        "debt": 0,
+        "telegram_id": "",
+        "last_paid": "",
+        "role": "admin"
+    },
+    {
+        "id": 3,
+        "street": "Navbahor ko'chasi",
+        "full_name": "Хужаниёзов Мухтор (26-uy)",
+        "phone_1": "+998957052886",
+        "phone_2": "",
+        "debt": 0,
+        "telegram_id": "",
+        "last_paid": "2026-12-19",
+        "role": "resident"
+    },
+    {
+        "id": 4,
+        "street": "Navbahor ko'chasi",
+        "full_name": "Sotimov G'ofur (3-uy)",
+        "phone_1": "+998912223344",
+        "phone_2": "",
+        "debt": 0,
+        "telegram_id": "",
+        "last_paid": "2026-12-01",
+        "role": "resident"
+    },
+    {
+        "id": 5,
+        "street": "Sardorlar ko'chasi",
+        "full_name": "Tojiboyev Lutfulla (46-uy)",
+        "phone_1": "+998997051464",
+        "phone_2": "",
+        "debt": 0,
+        "telegram_id": "",
+        "last_paid": "2026-12-05",
+        "role": "resident"
+    },
+    {
+        "id": 6,
+        "street": "Sardorlar ko'chasi",
+        "full_name": "Ulug'bekov Aslbek (46-uy)",
+        "phone_1": "+998950424520",
+        "phone_2": "",
+        "debt": 0,
+        "telegram_id": "",
+        "last_paid": "2026-12-05",
+        "role": "resident"
+    },
+    {
+        "id": 7,
+        "street": "Sardorlar ko'chasi",
+        "full_name": "Matyaqubov Ikrom (17-uy)",
+        "phone_1": "+998703601048",
+        "phone_2": "",
+        "debt": 0,
+        "telegram_id": "",
+        "last_paid": "2026-12-20",
+        "role": "resident"
+    },
+    {
+        "id": 8,
+        "street": "Sardorlar ko'chasi",
+        "full_name": "Razzakova Salima",
+        "phone_1": "+998997189391",
+        "phone_2": "",
+        "debt": 0,
+        "telegram_id": "",
+        "last_paid": "2026-12-01",
+        "role": "resident"
+    },
+    {
+        "id": 9,
+        "street": "Sardorlar ko'chasi",
+        "full_name": "Ollanazarov Xurshidbek",
+        "phone_1": "+998997385714",
+        "phone_2": "",
+        "debt": 0,
+        "telegram_id": "",
+        "last_paid": "2026-12-05",
+        "role": "resident"
+    },
+    {
+        "id": 10,
+        "street": "Sardorlar ko'chasi",
+        "full_name": "Matkarimov Egamberdi",
+        "phone_1": "+998995415952",
+        "phone_2": "",
+        "debt": 0,
+        "telegram_id": "",
+        "last_paid": "2026-12-05",
+        "role": "resident"
+    },
+    {
+        "id": 11,
+        "street": "Sardorlar ko'chasi",
+        "full_name": "Ro'ziyev Farhod",
+        "phone_1": "+998976037929",
+        "phone_2": "",
+        "debt": 0,
+        "telegram_id": "",
+        "last_paid": "2026-12-20",
+        "role": "resident"
+    },
+    {
+        "id": 12,
+        "street": "Sardorlar ko'chasi",
+        "full_name": "Jumaniyozov G'ulom",
+        "phone_1": "+998975131186",
+        "phone_2": "",
+        "debt": 170000,
+        "telegram_id": "",
+        "last_paid": "",
+        "role": "resident"
+    }
+    ]
